@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { chaveDoDia, diaNoFuso } from '../../lib/fusoHorario';
+import { chaveDoDia, diaNoFuso, deUtcParaParede, deParedeParaUtc } from '../../lib/fusoHorario';
 import { Plus, MoreHorizontal, Clock, Sparkles, Film } from 'lucide-react';
 import { usePostfy } from '../../context/PostfyContext';
 import { passaNosFiltros } from '../../lib/filtrosDoConteudo';
@@ -28,12 +28,20 @@ export const MonthView: React.FC<MonthViewProps> = ({ currentDate }) => {
     periodoFiltro,
     intervaloFiltro, 
     setSelectedJob, 
+    updateJob,
     openCreateJobModal,
     currentWorkspace
   } = usePostfy();
 
   /* Todos os hooks antes de qualquer return — armadilha 8.1. */
   const [diaAberto, setDiaAberto] = useState<Date | null>(null);
+
+  const [arrastando, setArrastando] = useState<string | null>(null);
+  const [destino, setDestino] = useState<string | null>(null);
+  const encerrarArraste = () => {
+    setArrastando(null);
+    setDestino(null);
+  };
 
   // O pontinho do celular fala a língua do fluxo da agência: a mesma cor que
   // a coluna do quadro usa para a etapa.
@@ -170,13 +178,31 @@ export const MonthView: React.FC<MonthViewProps> = ({ currentDate }) => {
           return (
             <div
               key={index}
+              onDragOver={(event) => {
+                if (!arrastando) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'move';
+                setDestino(dateISO);
+              }}
+              onDrop={(event) => {
+                if (!arrastando) return;
+                event.preventDefault();
+                const job = jobs.find((item) => item.id === arrastando);
+                encerrarArraste();
+                if (!job) return;
+                const origem = deUtcParaParede(job.scheduledDate || job.deadlineProduction);
+                const dia = chaveDoDia(cell.date.getFullYear(), cell.date.getMonth(), cell.date.getDate());
+                if (!origem || origem.startsWith(dia)) return;
+                const novaData = deParedeParaUtc(dia + origem.slice(10));
+                updateJob(job.id, { scheduledDate: novaData.toISOString() });
+              }}
               onClick={(e) => {
                 // If clicked on empty space of the cell
                 if (e.target === e.currentTarget) {
                   openCreateJobModal(dateISO);
                 }
               }}
-              className={`group relative flex flex-col p-1.5 transition overflow-hidden ${
+              className={`group relative flex flex-col p-1.5 transition overflow-hidden ${destino === dateISO ? "ring-2 ring-inset ring-purple-500" : ""} ${
                 cell.isCurrentMonth ? 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:bg-slate-950/70' : 'bg-slate-50 dark:bg-slate-950/60 text-slate-400'
               }`}
             >
@@ -209,7 +235,7 @@ export const MonthView: React.FC<MonthViewProps> = ({ currentDate }) => {
 
               {/* Jobs inside day */}
               <div className="hidden sm:block flex-1 space-y-1.5 overflow-y-auto pr-0.5">
-                {cell.jobs.slice(0, 3).map(job => {
+                {cell.jobs.map(job => {
                   const client = clientMap.get(job.clientId);
                   const scheduledTime = safeTimeFormat(job.scheduledDate);
 
@@ -228,11 +254,19 @@ export const MonthView: React.FC<MonthViewProps> = ({ currentDate }) => {
                       proporcao={proporcaoDoCriativo(job.platform, job.format)}
                     >
                     <div
+                      draggable
+                      title="Arraste para mudar a data ou clique para abrir"
+                      onDragStart={(event) => {
+                        event.dataTransfer.effectAllowed = 'move';
+                        event.dataTransfer.setData('text/plain', job.id);
+                        setArrastando(job.id);
+                      }}
+                      onDragEnd={encerrarArraste}
                       onClick={(e) => {
                         e.stopPropagation();
                         setSelectedJob(job);
                       }}
-                      className="group/card relative bg-white dark:bg-slate-900 hover:bg-purple-50/40 border border-slate-200 dark:border-slate-800 hover:border-purple-300 rounded-lg p-1.5 shadow-xs transition-all cursor-pointer hover:shadow-sm"
+                      className="group/card relative bg-white dark:bg-slate-900 hover:bg-purple-50/40 border border-slate-200 dark:border-slate-800 hover:border-purple-300 rounded-lg p-1.5 shadow-xs transition-all cursor-grab active:cursor-grabbing hover:shadow-sm"
                     >
                       {/* Top line: Platform icon + Time + Client tag */}
                       <div className="flex items-center justify-between gap-1 mb-1 text-[10px]">

@@ -286,13 +286,16 @@ async function handler(request: Request): Promise<Response> {
     // Marca antes de tentar: se a função for reiniciada no meio, o item não
     // volta para a fila e publica duas vezes no perfil do cliente. Publicar
     // duplicado é pior que não publicar.
-    const { error: erroTrava } = await supabase
+    const { data: travado, error: erroTrava } = await supabase
       .from('publish_queue')
       .update({ status: 'publicando', attempts: item.attempts + 1 })
       .eq('id', item.id)
-      .eq('status', 'pendente');
+      .eq('status', 'pendente')
+      .lte('scheduled_for', agora)
+      .select('id')
+      .maybeSingle();
 
-    if (erroTrava) continue;
+    if (erroTrava || !travado) continue;
 
     try {
       const publicado = await publicarItem(supabase, item);
