@@ -31,6 +31,20 @@ export interface EntradaDoChangelog {
 
 export const CHANGELOG: EntradaDoChangelog[] = [
   {
+    versao: '3.17.0',
+    data: '2026-12-30',
+    resumo: 'Um link público para o cliente aprovar uma publicação só.',
+    novidades: [
+      'A aba Compartilhamento da peça cria um link público: uma página limpa, só com aquela publicação, sem login. O carrossel passa com as setas ou arrastando.',
+      'Quem abre o link pode aprovar ou pedir ajuste informando o nome. A resposta chega à agência como as do portal, marcada com "(link público)".',
+      'O link pode ser desativado a qualquer momento, e quem já o recebeu deixa de abrir a peça.',
+      'No WhatsApp, o cartão do link mostra a arte e o nome da agência.',
+    ],
+    corrigido: [
+      'No portal, as páginas do carrossel eram cortadas só embaixo quando a arte era mais alta que o quadro. O corte agora é centralizado.',
+    ],
+  },
+  {
     versao: '3.16.1',
     data: '2026-10-07',
     resumo: 'O painel abre cumprimentando, com a data do dia.',

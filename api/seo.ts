@@ -143,6 +143,45 @@ const robots = (indexar: boolean, base: string): string =>
       ].join('\n')
     : ['User-agent: *', 'Disallow: /', ''].join('\n');
 
+/**
+ * A prévia do link público de aprovação (`/aprovar/<token>`).
+ *
+ * Esse link é mandado por WhatsApp quase sempre, e o cartão que aparece na
+ * conversa é a primeira coisa que o cliente da agência vê. Com as tags do
+ * produto ele diria "Orquesia — gestão de agências", que é uma empresa que o
+ * cliente não conhece.
+ *
+ * Nulo quando o link não vale: aí o cartão é o do produto, sem afirmar nada
+ * sobre uma peça que não abre.
+ */
+const previaDaAprovacao = async (token: string) => {
+  try {
+    const { data } = await clienteAnonimo().rpc('aprovacao_publica', { p_token: token });
+    if (!data) return null;
+    const p = data as {
+      artes: string[];
+      cliente: { nome: string };
+      agencia: { nome: string };
+    };
+
+    // Arte do Google Drive não tem endereço que um robô abra; a miniatura tem.
+    const arte = p.artes[0] || '';
+    const imagem = arte.startsWith('drive://')
+      ? new URLSearchParams(arte.split('?')[1] || '').get('miniatura')
+      : arte;
+
+    return {
+      nome: p.agencia.nome,
+      titulo: `Conteúdo de ${p.cliente.nome}`,
+      descricao: `Veja como vai ficar a publicação e responda. Enviado por ${p.agencia.nome}.`,
+      // Vídeo em `og:image` vira um cartão sem figura nenhuma.
+      imagem: imagem && !/\.(mp4|mov|webm|m4v)(\?|$)/i.test(imagem) ? imagem : null,
+    };
+  } catch {
+    return null;
+  }
+};
+
 async function handler(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const a = await lerAparencia();
@@ -174,13 +213,23 @@ async function handler(request: Request): Promise<Response> {
     });
   }
 
-  const nome = a.nome || APARENCIA_PADRAO.nome;
-  const titulo = a.seo_titulo || `${nome} — gestão de agências de conteúdo`;
+  const ehAprovacao = url.pathname.startsWith('/aprovar/');
+  const previa = ehAprovacao
+    ? await previaDaAprovacao(url.pathname.slice('/aprovar/'.length).replace(/\/+$/, ''))
+    : null;
+  // O endereço do link é a credencial: nunca para o índice de um buscador.
+  const indexar = !ehAprovacao && a.seo_indexar !== false;
+
+  const nome = previa?.nome || a.nome || APARENCIA_PADRAO.nome;
+  const titulo = previa?.titulo || a.seo_titulo || `${nome} — gestão de agências de conteúdo`;
   const descricao =
+    previa?.descricao ||
     a.seo_descricao ||
     `${nome} organiza pautas, aprovações e produção de conteúdo da sua agência num lugar só.`;
-  const canonica = a.seo_url_canonica || `${base}${url.pathname}`;
-  const imagem = a.seo_imagem_url
+  const canonica = (!ehAprovacao && a.seo_url_canonica) || `${base}${url.pathname}`;
+  const imagem = previa
+    ? previa.imagem
+    : a.seo_imagem_url
     ? a.seo_imagem_url.startsWith('/')
       ? `${base}${a.seo_imagem_url}`
       : a.seo_imagem_url
@@ -193,7 +242,7 @@ async function handler(request: Request): Promise<Response> {
 <title>${escapar(titulo)}</title>
 <meta name="description" content="${escapar(descricao)}">
 ${a.seo_palavras ? `<meta name="keywords" content="${escapar(a.seo_palavras)}">` : ''}
-<meta name="robots" content="${a.seo_indexar !== false ? 'index, follow' : 'noindex, nofollow'}">
+<meta name="robots" content="${indexar ? 'index, follow' : 'noindex, nofollow'}">
 <link rel="canonical" href="${escapar(canonica)}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${escapar(nome)}">
@@ -219,8 +268,9 @@ ${imagem ? `<meta name="twitter:image" content="${escapar(imagem)}">` : ''}
     headers: {
       'content-type': 'text/html; charset=utf-8',
       // Cinco minutos: tempo de um robô repetir a busca sem que uma correção
-      // de título fique presa por horas.
-      'cache-control': 'public, max-age=300',
+      // de título fique presa por horas. A peça de um cliente não fica em
+      // cache compartilhado: o link pode ser desativado a qualquer momento.
+      'cache-control': ehAprovacao ? 'private, no-store' : 'public, max-age=300',
     },
   });
 }

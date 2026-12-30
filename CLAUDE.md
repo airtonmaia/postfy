@@ -3385,6 +3385,29 @@ Conferido ao contrário, era exatamente isso que acontecia. É a mesma falha das
 três versões da guarda de formato; o recorte agora para no terminador da
 função.
 
+### O link público abre uma peça, e o endereço é a credencial
+
+`/aprovar/<token>` mostra **uma** publicação a quem tiver o link, sem login, e
+deixa aprovar ou pedir ajuste. É criado na aba Compartilhamento. Quatro
+decisões:
+
+- **O token mora em `links_de_aprovacao`, nunca em `jobs`.** `portal_dados`
+  responde com `to_jsonb(j)`: ali a credencial nasceria visível no portal
+  (armadilha 10). A tabela tem RLS ligada e zero políticas.
+- **`aprovacao_publica` é lista fechada**, ao contrário de `portal_dados`: ela
+  responde a qualquer um da internet.
+- **Só responde o que está em `for_approval`.** Um link antigo encaminhado
+  derrubaria para ajuste uma peça já agendada; e é isso que impede o link de
+  virar disparador de e-mail para a agência.
+- **O nome é declarado, não provado**, e por isso vai para o histórico com
+  "(link público)". No portal a pessoa passou por código ou senha.
+
+A página monta **fora** do `PostfyProvider`: por dentro, quem é da agência
+carregaria a agência inteira e teria a URL trocada pela do Dashboard. E o
+analytics não sobe ali, porque ele manda o endereço da página para fora.
+
+Protegido por `tests/link-publico-de-aprovacao.test.ts`.
+
 ### O tempo da função era um teto de tamanho disfarçado
 
 A cópia do vídeo do Drive para o R2 cabia numa invocação ou **não acontecia**.
@@ -6011,6 +6034,9 @@ src/components/jobs/FormularioDoConteudo.tsx  o formulário do conteúdo, um só
 src/components/jobs/PainelDeRevisoes.tsx      pedido do cliente, conversa e versões
 src/components/jobs/PainelDeCompartilhamento.tsx  link do portal e mensagem pronta
 
+src/components/portal/AprovacaoPublica.tsx  a página do link público: uma peça, sem login
+src/lib/aprovacaoPublica.ts  o link público, do lado da agência e do cliente
+src/components/portal/MidiaDaPeca.tsx  a arte da peça para o cliente: galeria, vídeo e feed+story
 src/components/portal/ConversaComAAgencia.tsx  o chat do cliente, na tela de aprovação
 src/components/portal/FeedDoInstagram.tsx    o perfil montado, para o cliente ver o conjunto
 src/lib/feedDoInstagram.ts o que entra na grade do feed, e em que ordem

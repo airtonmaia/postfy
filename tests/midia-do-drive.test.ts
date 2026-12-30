@@ -15,6 +15,15 @@ import {
 import { semComentarios } from './util/semComentarios';
 
 /**
+ * O portal são dois arquivos: a tela e a arte da peça, que saiu para
+ * `MidiaDaPeca` quando a página pública passou a mostrá-la também.
+ */
+const fonteDoPortal = () =>
+  ['MidiaDaPeca.tsx', 'ClientPortalView.tsx']
+    .map((arquivo) => semComentarios(ler('src', 'components', 'portal', arquivo)))
+    .join('\n');
+
+/**
  * A arte mora no Drive; o R2 é passagem.
  *
  * O pedido era que o vídeo não ocupasse espaço no Cloudflare. O que torna
@@ -600,7 +609,7 @@ describe('o seletor concede acesso ao app', () => {
  * é enganado não é o dono do produto — é o cliente de quem paga por ele.
  */
 describe('o cliente vê o vídeo antes de aprovar', () => {
-  const portal = semComentarios(ler('src', 'components', 'portal', 'ClientPortalView.tsx'));
+  const portal = fonteDoPortal();
 
   it('o portal toca vídeo em vez de desenhá-lo como imagem', () => {
     expect(portal, 'o portal voltou a desenhar vídeo com tag de imagem').toMatch(/<video/);
@@ -775,7 +784,7 @@ describe('a peça apagada leva a arte dela junto', () => {
  * Quem abre o portal para aprovar um Reels não adivinha que há vídeo ali.
  */
 describe('o play é visível antes de o vídeo existir na tela', () => {
-  const portal = semComentarios(ler('src', 'components', 'portal', 'ClientPortalView.tsx'));
+  const portal = fonteDoPortal();
   const player = portal.slice(portal.indexOf('const VideoComCapa'));
 
   it('a guarda está medindo o player', () => {
@@ -1106,7 +1115,7 @@ describe('a cópia sobe em partes, e desiste com resposta', () => {
  * é ela acabar** — e é isso que as guardas abaixo protegem.
  */
 describe('o portal toca pelo player do Google, e a liberação acaba', () => {
-  const portal = semComentarios(ler('src', 'components', 'portal', 'ClientPortalView.tsx'));
+  const portal = fonteDoPortal();
   const drive = semComentarios(ler('api', '_lib', 'googleDrive.ts'));
 
   it('o vídeo do Drive toca pelo player do Google', () => {
@@ -1360,7 +1369,7 @@ describe('a agência pode ter mais de uma conta do Drive', () => {
  * WhatsApp um arquivo que já estava na tela.
  */
 describe('o portal mostra a peça inteira, e deixa baixar', () => {
-  const portal = semComentarios(ler('src', 'components', 'portal', 'ClientPortalView.tsx'));
+  const portal = fonteDoPortal();
 
   it('todas as páginas da peça chegam à tela', () => {
     expect(portal, 'o portal voltou a mostrar só a primeira arte').toMatch(
@@ -1406,7 +1415,7 @@ describe('o portal mostra a peça inteira, e deixa baixar', () => {
     const midia = portal.slice(portal.indexOf('const MidiaDaPeca'), portal.indexOf('const GaleriaDaPeca'));
 
     expect(midia.length).toBeGreaterThan(200);
-    expect(midia, 'a arte perdeu o botão de baixar').toMatch(/<BotaoBaixar url=\{url\} \/>/);
+    expect(midia, 'a arte perdeu o botão de baixar').toMatch(/!semBaixar && <BotaoBaixar url=\{url\} \/>/);
   });
 
   it('baixar não dispara o que está embaixo', () => {

@@ -43,7 +43,10 @@ const telasQueSalvam = [
  * Esta guarda seguiu a tabela: é ela que decide, não o arquivo onde ela mora.
  */
 const formatos = ler('src', 'lib', 'formatos.ts');
-const portal = ler('src', 'components', 'portal', 'ClientPortalView.tsx');
+// A arte da peça mora em `MidiaDaPeca`, dividida com a página pública.
+const portal =
+  ler('src', 'components', 'portal', 'MidiaDaPeca.tsx') +
+  ler('src', 'components', 'portal', 'ClientPortalView.tsx');
 const previa = ler('src', 'components', 'common', 'PreviaDaRede.tsx');
 
 describe('o story sai como story, não no feed', () => {
