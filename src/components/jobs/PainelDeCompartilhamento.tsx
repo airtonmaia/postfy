@@ -1,10 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { urlDoPortalDaAgencia } from '../../lib/rotas';
+import { urlDoPortalDaAgencia, urlDeAprovacao } from '../../lib/rotas';
+import {
+  criarLinkDeAprovacao,
+  desativarLinkDeAprovacao,
+  linkDeAprovacao,
+} from '../../lib/aprovacaoPublica';
 import { usePostfy } from '../../context/PostfyContext';
 import { copyToClipboard } from '../../lib/utils';
-import { Send, Copy, Check, MessageCircle, ExternalLink } from 'lucide-react';
+import { Send, Copy, Check, MessageCircle, ExternalLink, Link2, Link2Off } from 'lucide-react';
 import type { Job } from '../../types';
 import { Button } from '../ui/button';
+import { useConfirmacao } from '../ui/alert-dialog';
 
 /**
  * Compartilhar o conteúdo com o cliente.
@@ -26,6 +32,12 @@ export const PainelDeCompartilhamento: React.FC<{ job: Job }> = ({ job }) => {
   const [copiado, setCopiado] = useState(false);
   const [linkCopiado, setLinkCopiado] = useState(false);
   const [mensagem, setMensagem] = useState('');
+  /** O link público desta peça: indefinido enquanto lê, nulo quando não há. */
+  const [linkPublico, setLinkPublico] = useState<string | null | undefined>(undefined);
+  const [publicoCopiado, setPublicoCopiado] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [erroDoLink, setErroDoLink] = useState('');
+  const { pedir, dialogo } = useConfirmacao();
 
   const client = clients.find((c) => c.id === job.clientId);
   const contato = client?.contacts?.[0];
@@ -56,6 +68,66 @@ Por favor, aprove ou solicite ajustes por lá para mantermos o cronograma em dia
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job.id]);
 
+  /**
+   * Troca o endereço dentro da mensagem, e só ele: remontar o texto apagaria
+   * o que a pessoa já escreveu ali.
+   */
+  const usarLink = (novo: string | null) => {
+    setLinkPublico(novo);
+    if (novo) setMensagem((atual) => atual.split(linkDoPortal).join(novo));
+  };
+
+  useEffect(() => {
+    let vivo = true;
+    setLinkPublico(undefined);
+    setErroDoLink('');
+    linkDeAprovacao(job.id)
+      .then((token) => vivo && usarLink(token && urlDeAprovacao(token, window.location.origin)))
+      .catch((e: Error) => {
+        if (!vivo) return;
+        setLinkPublico(null);
+        setErroDoLink(`Não foi possível consultar o link público: ${e.message}`);
+      });
+    return () => {
+      vivo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job.id]);
+
+  const criarLink = async () => {
+    setOcupado(true);
+    setErroDoLink('');
+    try {
+      usarLink(urlDeAprovacao(await criarLinkDeAprovacao(job.id), window.location.origin));
+    } catch (e) {
+      setErroDoLink(`O link não foi criado: ${(e as Error).message}`);
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const desativarLink = () =>
+    pedir({
+      titulo: 'Desativar o link público?',
+      descricao:
+        'Quem já recebeu este link deixa de conseguir abrir o conteúdo. Se você criar outro depois, o endereço será diferente.',
+      rotuloConfirmar: 'Desativar link',
+      destrutivo: true,
+      aoConfirmar: async () => {
+        setOcupado(true);
+        setErroDoLink('');
+        try {
+          await desativarLinkDeAprovacao(job.id);
+          if (linkPublico) setMensagem((atual) => atual.split(linkPublico).join(linkDoPortal));
+          setLinkPublico(null);
+        } catch (e) {
+          setErroDoLink(`O link continua ativo: ${(e as Error).message}`);
+        } finally {
+          setOcupado(false);
+        }
+      },
+    });
+
   const abrirNoWhatsApp = () => {
     const texto = encodeURIComponent(mensagem);
     const destino = telefoneLimpo
@@ -80,6 +152,60 @@ Por favor, aprove ou solicite ajustes por lá para mantermos o cronograma em dia
             {telefone || 'Não cadastrado'}
           </span>
         </div>
+      </div>
+
+      {/* Só esta peça, sem login. Vem antes do portal porque a aba é da peça. */}
+      <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+        <span className="text-[10px] uppercase font-bold text-slate-400 block">
+          Link público desta publicação
+        </span>
+
+        {linkPublico ? (
+          <div className="flex items-center gap-2 flex-wrap">
+            <code className="flex-1 min-w-0 basis-full sm:basis-0 truncate text-[11px] font-mono text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-2 py-1.5">
+              {linkPublico}
+            </code>
+            <Button
+              type="button"
+              onClick={async () => {
+                await copyToClipboard(linkPublico);
+                setPublicoCopiado(true);
+                setTimeout(() => setPublicoCopiado(false), 2000);
+              }}
+            >
+              {publicoCopiado ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              {publicoCopiado ? 'Copiado!' : 'Copiar link'}
+            </Button>
+            <Button variant="outline" type="button" asChild>
+              <a href={linkPublico} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="w-4 h-4" />
+                Abrir
+              </a>
+            </Button>
+            <Button variant="destructive" type="button" disabled={ocupado} onClick={desativarLink}>
+              <Link2Off className="w-4 h-4" />
+              Desativar
+            </Button>
+          </div>
+        ) : (
+          <Button type="button" disabled={ocupado || linkPublico === undefined} onClick={criarLink}>
+            <Link2 className="w-4 h-4" />
+            {ocupado ? 'Criando...' : 'Criar link público'}
+          </Button>
+        )}
+
+        {erroDoLink && (
+          <p role="alert" className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+            {erroDoLink}
+          </p>
+        )}
+
+        <p className="text-[11px] text-slate-400 leading-relaxed">
+          Abre uma página só com esta publicação, sem login. Qualquer pessoa com
+          o link vê o conteúdo e pode aprovar ou pedir ajuste informando o nome.
+          {job.status !== 'for_approval' &&
+            ' Os botões de resposta só aparecem enquanto a peça estiver em aprovação.'}
+        </p>
       </div>
 
       {/* O link sozinho, para quem vai mandar por outro caminho. */}
@@ -111,7 +237,7 @@ Por favor, aprove ou solicite ajustes por lá para mantermos o cronograma em dia
           </Button>
         </div>
         <p className="text-[11px] text-slate-400 leading-relaxed">
-          Quem abrir prova quem é pelo código enviado ao e-mail dele — o link
+          Abre todos os conteúdos do cliente. Quem abrir prova quem é pelo código enviado ao e-mail dele — o link
           sozinho não dá acesso ao conteúdo.
         </p>
       </div>
@@ -155,6 +281,8 @@ Por favor, aprove ou solicite ajustes por lá para mantermos o cronograma em dia
           </Button>
         </div>
       </div>
+
+      {dialogo}
     </div>
   );
 };

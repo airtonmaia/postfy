@@ -5,9 +5,12 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { TooltipProvider } from './components/ui/tooltip';
 import './index.css';
 import { iniciarAnalytics } from './lib/analytics';
+import { tokenDeAprovacao } from './lib/rotas';
 
 // Sem VITE_POSTHOG_KEY isto é um no-op: o app funciona igual sem analytics.
-iniciarAnalytics();
+// No link público também: ali o endereço é a credencial, e o analytics manda o
+// endereço da página para fora.
+if (tokenDeAprovacao(window.location.pathname) === null) iniciarAnalytics();
 
 /**
  * Registra o service worker no carregamento.

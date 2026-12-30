@@ -287,3 +287,27 @@ export const agenciaDoCaminho = (busca: string): string | null => {
     return null;
   }
 };
+
+/**
+ * Link público de aprovação: `/aprovar/<token>` abre **uma** peça, sem login.
+ *
+ * Fora de `CAMINHOS` como o portal: não é uma aba, e quem o abre não tem
+ * agência nenhuma. O token vai no caminho, e não na query, porque é ele o
+ * endereço — cortado ao copiar, o link deixa de abrir em vez de abrir outra
+ * coisa.
+ */
+export const CAMINHO_DE_APROVACAO = '/aprovar';
+
+export const urlDeAprovacao = (token: string, origem = ''): string =>
+  `${origem}${CAMINHO_DE_APROVACAO}/${encodeURIComponent(token)}`;
+
+/**
+ * O token do caminho; vazio quando o endereço é de aprovação e veio sem ele;
+ * null quando não é um link de aprovação.
+ */
+export const tokenDeAprovacao = (caminho: string): string | null => {
+  const alvo = normalizar(caminho);
+  if (alvo === CAMINHO_DE_APROVACAO) return '';
+  if (!alvo.startsWith(`${CAMINHO_DE_APROVACAO}/`)) return null;
+  return alvo.slice(CAMINHO_DE_APROVACAO.length + 1);
+};

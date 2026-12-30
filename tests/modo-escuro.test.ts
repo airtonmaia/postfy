@@ -59,12 +59,12 @@ const ESCURO = /dark:[^\s'"]*bg-/;
  * pior que ela inteira no claro.
  *
  * As outras duas são peças **sobre a arte**, onde o branco contrasta com a
- * foto e não com a tela: o play do portal e os pontinhos do carrossel.
+ * foto e não com a tela: o play do vídeo e os pontinhos do carrossel.
  */
 const FORA = [
   'src/components/auth/LoginView.tsx',
   'src/components/auth/AcceptInviteView.tsx',
-  'src/components/portal/ClientPortalView.tsx',
+  'src/components/portal/MidiaDaPeca.tsx',
   'src/components/ui/carousel.tsx',
 ];
 

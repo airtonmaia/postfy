@@ -67,6 +67,7 @@ const SettingsView = tela(() => import('./components/settings/SettingsView'), 'S
   Receber para Pagar esperar um download no meio do trabalho.
 */
 const FinanceiroView = tela(() => import('./components/financeiro/FinanceiroView'), 'FinanceiroView');
+const AprovacaoPublica = tela(() => import('./components/portal/AprovacaoPublica'), 'AprovacaoPublica');
 const ClientPortalView = tela(() => import('./components/portal/ClientPortalView'), 'ClientPortalView');
 
 /**
@@ -93,7 +94,7 @@ import { VersaoDoApp } from './components/common/VersaoDoApp';
 import { AvisoDeAtualizacao } from './components/common/AvisoDeAtualizacao';
 import { marcarCargaBemSucedida } from './lib/atualizacao';
 import { tela } from './lib/telaSobDemanda';
-import { ehAbaDeAdmin, CAMINHOS } from './lib/rotas';
+import { ehAbaDeAdmin, CAMINHOS, tokenDeAprovacao } from './lib/rotas';
 import { AcessoBloqueado } from './components/common/AcessoBloqueado';
 import { diasAteOExpurgo } from './lib/lixeira';
 import { Button } from './components/ui/button';
@@ -964,6 +965,20 @@ export default function App() {
   useEffect(() => {
     marcarCargaBemSucedida();
   }, []);
+
+  /*
+    O link público fica **fora** do `PostfyProvider`. Quem o abre pode ser da
+    própria agência, com sessão no navegador: por dentro, o contexto carregaria
+    a agência inteira e trocaria a URL pela do Dashboard, por não reconhecer o
+    caminho.
+  */
+  if (tokenDeAprovacao(window.location.pathname) !== null) {
+    return (
+      <Suspense fallback={<div className="flex h-dvh"><CarregandoTela /></div>}>
+        <AprovacaoPublica />
+      </Suspense>
+    );
+  }
 
   return (
     <PostfyProvider>

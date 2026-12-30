@@ -103,7 +103,10 @@ export const CarouselContent: React.FC<React.HTMLAttributes<HTMLDivElement>> = (
   const { refDoConteudo } = useCarrossel();
 
   return (
-    <div ref={refDoConteudo} className="overflow-hidden">
+    // `h-full` porque os slides medem 100% da altura **deste** elemento: sem
+    // ele a arte cai na altura natural e o quadro a corta só embaixo, em vez
+    // de centralizar o corte como a rede faz.
+    <div ref={refDoConteudo} className="h-full overflow-hidden">
       <div className={cn('flex', className)} {...props}>
         {children}
       </div>
