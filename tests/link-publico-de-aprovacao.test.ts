@@ -76,6 +76,17 @@ describe('o que o banco entrega e aceita sem login', () => {
     expect(corpo).toMatch(/\(link público\)/);
   });
 
+  it('não aceita resposta sobre uma versão que o cliente não viu', () => {
+    const corpo = funcao('public.responder_aprovacao_publica');
+    const confere = corpo.indexOf('p_revisao is distinct from private.revisao_da_peca(job)');
+    expect(confere).toBeGreaterThan(-1);
+    expect(confere).toBeLessThan(corpo.indexOf('update public.jobs'));
+    expect(funcao('public.aprovacao_publica')).toMatch(/'revisao', private\.revisao_da_peca\(j\)/);
+    for (const campo of ['current_version', 'caption', 'media_urls', 'story_media_urls']) {
+      expect(funcao('private.revisao_da_peca'), campo).toContain(`j.${campo}`);
+    }
+  });
+
   it('criar, consultar e desativar conferem a agência da peça', () => {
     for (const nome of ['link_de_aprovacao', 'criar_link_de_aprovacao', 'desativar_link_de_aprovacao']) {
       expect(funcao(`public.${nome}`), nome).toMatch(/private\.pode_compartilhar_peca\(p_job_id\)/);

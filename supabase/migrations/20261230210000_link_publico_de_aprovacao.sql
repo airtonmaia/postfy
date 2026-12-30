@@ -128,6 +128,29 @@ grant execute on function public.criar_link_de_aprovacao(uuid) to authenticated;
 grant execute on function public.desativar_link_de_aprovacao(uuid) to authenticated;
 
 -- ---------------------------------------------------------------------
+-- O que o cliente está vendo, resumido num código
+--
+-- A página fica aberta enquanto a agência trabalha. Sem isto, quem abriu a v1
+-- aprovaria a v2 sem nunca tê-la visto: a nova versão volta a peça para
+-- `for_approval`, e a conferência de etapa sozinha deixaria passar.
+--
+-- Sai do conteúdo, e não só de `current_version`: trocar a legenda sem abrir
+-- versão nova também muda o que está sendo aprovado. `midia_publicavel` fica
+-- de fora: é a cópia da mesma arte, que termina sozinha em segundo plano.
+-- ---------------------------------------------------------------------
+create or replace function private.revisao_da_peca(j public.jobs)
+returns text
+language sql
+stable
+set search_path = ''
+as $$
+    select md5(jsonb_build_array(
+        j.current_version, coalesce(j.caption, ''), j.platform, j.format,
+        coalesce(j.media_urls, '[]'::jsonb), coalesce(j.story_media_urls, '[]'::jsonb)
+    )::text);
+$$;
+
+-- ---------------------------------------------------------------------
 -- O lado público: ler a peça
 --
 -- **Lista fechada, nunca `to_jsonb(j)`.** Esta função responde a qualquer um
@@ -149,6 +172,7 @@ as $$
         'rede', j.platform,
         'formato', j.format,
         'etapa', j.status,
+        'revisao', private.revisao_da_peca(j),
         'artes', coalesce(j.media_urls, '[]'::jsonb),
         'artes_do_story', coalesce(j.story_media_urls, '[]'::jsonb),
         'copias', jsonb_build_object(
@@ -169,7 +193,9 @@ $$;
 -- ---------------------------------------------------------------------
 -- O lado público: responder
 --
--- Devolve a etapa em que a peça ficou, ou nulo quando o link não existe.
+-- Devolve a etapa em que a peça ficou, nulo quando o link não existe, ou
+-- `desatualizada` quando a peça mudou depois de a página ter sido aberta —
+-- nesse caso nada é gravado, e a página mostra a versão nova.
 --
 -- **Só decide o que está em `for_approval`.** Sem isto, um link antigo
 -- encaminhado num grupo derrubaria para ajuste uma peça já agendada — e é
@@ -184,6 +210,7 @@ create or replace function public.responder_aprovacao_publica(
     p_token text,
     p_aprovado boolean,
     p_nome text,
+    p_revisao text,
     p_feedback text default null
 )
 returns text
@@ -214,6 +241,10 @@ begin
 
     if job.status <> 'for_approval' then
         return job.status;
+    end if;
+
+    if p_revisao is distinct from private.revisao_da_peca(job) then
+        return 'desatualizada';
     end if;
 
     if p_aprovado is null or v_nome = '' then
@@ -286,5 +317,5 @@ $$;
 
 -- `anon` de propósito: quem abre o link não tem conta. O token é a credencial.
 grant execute on function public.aprovacao_publica(text) to anon, authenticated;
-grant execute on function public.responder_aprovacao_publica(text, boolean, text, text)
+grant execute on function public.responder_aprovacao_publica(text, boolean, text, text, text)
     to anon, authenticated;

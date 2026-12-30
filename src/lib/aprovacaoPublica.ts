@@ -14,6 +14,8 @@ export interface PecaPublica {
   rede: JobPlatform;
   formato: JobFormat;
   etapa: JobStatus;
+  /** O que está na tela, resumido pelo banco. Volta junto com a resposta. */
+  revisao: string;
   artes: string[];
   artesDoStory: string[];
   copias: { feed: string[]; story: string[] };
@@ -31,19 +33,23 @@ export const carregarPecaPublica = async (token: string): Promise<PecaPublica | 
   return { ...resto, artesDoStory: artes_do_story };
 };
 
-/** Devolve a etapa em que a peça **ficou**, ou nulo se o link não vale mais. */
+/**
+ * Devolve a etapa em que a peça **ficou**, ou nulo se o link não vale mais.
+ * `desatualizada`: a peça mudou depois de aberta, e nada foi gravado.
+ */
 export const responderPecaPublica = async (
   token: string,
-  resposta: { aprovado: boolean; nome: string; feedback?: string }
-): Promise<JobStatus | null> => {
+  resposta: { aprovado: boolean; nome: string; revisao: string; feedback?: string }
+): Promise<JobStatus | 'desatualizada' | null> => {
   const { data, error } = await supabase.rpc('responder_aprovacao_publica', {
     p_token: token,
     p_aprovado: resposta.aprovado,
     p_nome: resposta.nome,
+    p_revisao: resposta.revisao,
     p_feedback: resposta.feedback ?? null,
   });
   if (error) throw new Error(error.message);
-  return (data as JobStatus) ?? null;
+  return (data as JobStatus | 'desatualizada') ?? null;
 };
 
 export const linkDeAprovacao = async (jobId: string): Promise<string | null> => {

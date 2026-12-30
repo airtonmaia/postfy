@@ -67,6 +67,8 @@ export const AprovacaoPublica: React.FC = () => {
   const [feedback, setFeedback] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
+  /** A peça mudou enquanto a página estava aberta, e a nova já está na tela. */
+  const [mudou, setMudou] = useState(false);
 
   useEffect(() => {
     let vivo = true;
@@ -143,12 +145,22 @@ export const AprovacaoPublica: React.FC = () => {
       const etapa = await responderPecaPublica(token, {
         aprovado: resposta === 'aprovar',
         nome: nome.trim(),
+        revisao: peca.revisao,
         feedback: feedback.trim() || undefined,
       });
       // Só muda de estado com a resposta do banco, e para o que **ele** disse:
       // outra pessoa pode ter respondido enquanto esta escrevia.
-      if (etapa) setPeca({ ...peca, etapa });
-      else setEstado('invalido');
+      if (etapa === 'desatualizada') {
+        // Nada foi gravado: a resposta era sobre outra versão. O texto do
+        // ajuste fica, porque ele pode continuar valendo.
+        const nova = await carregarPecaPublica(token);
+        setPeca(nova);
+        setMudou(true);
+        if (!nova) setEstado('invalido');
+      } else if (etapa) {
+        setPeca({ ...peca, etapa });
+        setMudou(false);
+      } else setEstado('invalido');
       setResposta(null);
     } catch {
       setErro('Sua resposta não foi enviada. Confira sua conexão e tente de novo.');
@@ -220,6 +232,11 @@ export const AprovacaoPublica: React.FC = () => {
       {/* Fora da rolagem: a decisão fica à vista enquanto a arte passa. */}
       <footer className="shrink-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800">
         <div className="w-full max-w-[470px] mx-auto p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {mudou && peca.etapa === 'for_approval' && (
+            <p role="alert" className="pb-2 text-xs font-semibold text-center text-amber-700 dark:text-amber-400">
+              A equipe atualizou este conteúdo e sua resposta não foi enviada. Confira a nova versão acima e responda de novo.
+            </p>
+          )}
           {peca.etapa !== 'for_approval' ? (
             <p role="status" className="flex items-center justify-center gap-2 min-h-10 text-sm font-semibold text-center">
               {['approved', 'scheduled', 'published'].includes(peca.etapa) && (
